@@ -16,12 +16,12 @@ import {
 } from './actions.js';
 import { resizeFxCanvas, setupCanvases } from './dom.js';
 import { hasFood, renderFood, spawnFood, updateFood } from './food.js';
-import { bindInput, isPointOverPet, syncClickThrough } from './input.js';
-import { initNeeds, isHudVisible, renderHud, showHudFor, snapshotNeeds, tickNeeds, updateHud } from './needs.js';
+import { bindInput, syncClickThrough } from './input.js';
+import { initNeeds, snapshotNeeds, tickNeeds } from './needs.js';
 import { markFxDirty, renderParticles, updateParticles } from './particles.js';
 import { arriveFromDisplay, updatePhysics } from './physics.js';
 import { renderPet } from './sprite.js';
-import { clamp, getGroundY, getMaxX, getMinX, getPositionRatio, pointer, state } from './state.js';
+import { clamp, getGroundY, getMaxX, getMinX, getPositionRatio, state } from './state.js';
 import { setDisplays, setPlatforms } from './world.js';
 
 const bridge = window.clawpet;
@@ -39,7 +39,6 @@ const ACTIONS = {
   'feed-cookie': () => spawnFood('cookie'),
   'feed-fish': () => spawnFood('fish'),
   'feed-apple': () => spawnFood('apple'),
-  stats: () => showHudFor(4),
 };
 
 function applySettings(settings) {
@@ -73,11 +72,6 @@ function periodicSave(dt) {
   }
 }
 
-function drawOverlays(ctx) {
-  renderFood(ctx);
-  renderHud(ctx);
-}
-
 // Last known horizontal ratio, so a resize/zoom keeps the pet in the same relative spot.
 let lastRatio = 0.74;
 let lastFrameTime = performance.now();
@@ -91,13 +85,12 @@ function frame(now) {
   updateFood(dt);
   updateParticles(dt);
   updatePhysics(dt);
-  updateHud(dt, pointer.active && isPointOverPet(pointer.x, pointer.y));
   syncClickThrough();
   periodicSave(dt);
   lastRatio = getPositionRatio();
 
   renderPet();
-  renderParticles(hasFood() || isHudVisible() ? drawOverlays : null);
+  renderParticles(hasFood() ? renderFood : null);
 
   requestAnimationFrame(frame);
 }

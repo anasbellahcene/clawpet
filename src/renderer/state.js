@@ -74,12 +74,7 @@ export const state = {
   // Food seeking and cursor reactions
   targetFoodId: null,
   startleCooldown: 0,
-  hungryBubbleAcc: 0,
-
-  // Stats panel (shown while hovering the pet)
-  hoverTime: 0,
-  hudForcedTimer: 0,
-  hudAlpha: 0,
+  needBubbleAcc: 0,
 
   // Waiting for the main process to move the window to a neighbouring display
   isCrossingDisplay: false,

@@ -1,7 +1,7 @@
 // Per-frame simulation: grounded behaviors (walk, chase, seek food, dash phases,
 // window riding) and airborne motion (ballistic arcs, targeted/rocket jumps,
 // backflip spin, parachute sway, landing on windows or the floor).
-import { BEHAVIOR, ICONS, PALETTE, PET_HEIGHT, PET_WIDTH, PHYSICS } from './config.js';
+import { BEHAVIOR, NEED_BUBBLES, PALETTE, PET_HEIGHT, PET_WIDTH, PHYSICS } from './config.js';
 import {
   chooseNextBehavior,
   finishEating,
@@ -13,7 +13,7 @@ import {
   startSeekingFood,
 } from './actions.js';
 import { getFood, hasLandedFood } from './food.js';
-import { isHungry, moveSpeedFactor, needs } from './needs.js';
+import { mostUrgentNeed, moveSpeedFactor, needs } from './needs.js';
 import {
   spawnDashSmoke,
   spawnDustBurst,
@@ -149,15 +149,17 @@ function emitModeFx(dt) {
     }
   }
 
-  // A hungry pet daydreams about apples.
-  if (isHungry() && (state.mode === 'idle' || state.mode === 'walking')) {
-    state.hungryBubbleAcc += dt;
-    if (state.hungryBubbleAcc >= 7) {
-      state.hungryBubbleAcc = 0;
-      spawnGlyphParticle(ICONS.apple, state.x + PET_WIDTH / 2 + 10, state.y - 16, 6, -18, 3, 1.6, '#E2483D', 6);
+  // Only when something is wrong: a small bubble with what it needs most.
+  const need = mostUrgentNeed();
+  if (need && (state.mode === 'idle' || state.mode === 'walking')) {
+    state.needBubbleAcc += dt;
+    if (state.needBubbleAcc >= 8) {
+      state.needBubbleAcc = 0;
+      const bubble = NEED_BUBBLES[need];
+      spawnGlyphParticle(bubble.glyph, state.x + PET_WIDTH / 2 + 10, state.y - 16, 6, -18, 3, 1.8, bubble.color, 6);
     }
   } else {
-    state.hungryBubbleAcc = 0;
+    state.needBubbleAcc = 0;
   }
 }
 

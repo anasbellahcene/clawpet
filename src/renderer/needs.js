@@ -1,5 +1,6 @@
-// Hunger / energy / happiness simulation and the hover stats panel.
-import { ICONS, NEEDS, PET_WIDTH } from './config.js';
+// Hunger / energy / happiness simulation. The pet shows them through its
+// face and little thought bubbles rather than a stats bar.
+import { NEEDS } from './config.js';
 import { clamp, state } from './state.js';
 
 export const needs = {
@@ -71,93 +72,18 @@ export function moveSpeedFactor() {
   return 1;
 }
 
-// ---------------------------------------------------------------- stats panel
-
-const HUD = {
-  scale: 2,
-  cell: 5,
-  cellGap: 1,
-  cells: 10,
-  pad: 6,
-  rowGap: 4,
-  bg: 'rgba(30, 27, 26, 0.9)',
-  border: '#3A3532',
-  empty: '#3A3532',
-  low: '#E2483D',
-};
-
-const ROWS = [
-  { key: 'satiety', icon: ICONS.apple, iconColor: '#E2483D', fill: '#F2A65A' },
-  { key: 'energy', icon: ICONS.bolt, iconColor: '#FFE169', fill: '#7FD1F7' },
-  { key: 'happiness', icon: ICONS.heart, iconColor: '#FF6B81', fill: '#FF6B81' },
-];
-
-/** Fades the panel in after a short hover (or while forced from the menu). */
-export function updateHud(dt, isHovering) {
-  state.hoverTime = isHovering ? state.hoverTime + dt : 0;
-  if (state.hudForcedTimer > 0) {
-    state.hudForcedTimer -= dt;
+/**
+ * The most pressing low need, for the thought bubble: 'hungry' | 'tired' | 'sad' | null.
+ */
+export function mostUrgentNeed() {
+  const low = [
+    ['hungry', needs.satiety],
+    ['tired', needs.energy],
+    ['sad', needs.happiness],
+  ].filter(([, value]) => value < NEEDS.lowThreshold);
+  if (low.length === 0) {
+    return null;
   }
-  const visible = state.hoverTime > 0.45 || state.hudForcedTimer > 0;
-  const target = visible && !state.isDragging ? 1 : 0;
-  const step = dt / (target ? 0.15 : 0.3);
-  state.hudAlpha = target > state.hudAlpha ? Math.min(1, state.hudAlpha + step) : Math.max(0, state.hudAlpha - step);
-}
-
-export function showHudFor(seconds) {
-  state.hudForcedTimer = seconds;
-}
-
-export function isHudVisible() {
-  return state.hudAlpha > 0;
-}
-
-function drawIcon(ctx, rows, x, y, scale, color) {
-  ctx.fillStyle = color;
-  for (let r = 0; r < rows.length; r += 1) {
-    for (let c = 0; c < rows[r].length; c += 1) {
-      if (rows[r][c] === 'X') {
-        ctx.fillRect(x + c * scale, y + r * scale, scale, scale);
-      }
-    }
-  }
-}
-
-export function renderHud(ctx) {
-  if (state.hudAlpha <= 0) {
-    return;
-  }
-  const iconSize = 5 * HUD.scale;
-  const barW = HUD.cells * (HUD.cell + HUD.cellGap) - HUD.cellGap;
-  const width = HUD.pad * 2 + iconSize + 5 + barW;
-  const height = HUD.pad * 2 + ROWS.length * iconSize + (ROWS.length - 1) * HUD.rowGap;
-
-  const x = Math.round(clamp(state.x + PET_WIDTH / 2 - width / 2, 4, window.innerWidth - width - 4));
-  const y = Math.round(Math.max(4, state.y - height - 16));
-  const blinkOn = Math.floor(state.animTime * 3) % 2 === 0;
-
-  ctx.globalAlpha = state.hudAlpha;
-  ctx.fillStyle = HUD.border;
-  ctx.fillRect(x - 2, y, width + 4, height);
-  ctx.fillRect(x, y - 2, width, height + 4);
-  ctx.fillStyle = HUD.bg;
-  ctx.fillRect(x, y, width, height);
-
-  ROWS.forEach((row, i) => {
-    const rowY = y + HUD.pad + i * (iconSize + HUD.rowGap);
-    drawIcon(ctx, row.icon, x + HUD.pad, rowY, HUD.scale, row.iconColor);
-
-    const value = needs[row.key];
-    const filled = Math.ceil((value / 100) * HUD.cells);
-    const low = value < NEEDS.lowThreshold;
-    for (let c = 0; c < HUD.cells; c += 1) {
-      let color = HUD.empty;
-      if (c < filled) {
-        color = low ? (blinkOn || c < filled - 1 ? HUD.low : HUD.empty) : row.fill;
-      }
-      ctx.fillStyle = color;
-      ctx.fillRect(x + HUD.pad + iconSize + 5 + c * (HUD.cell + HUD.cellGap), rowY + 2, HUD.cell, iconSize - 4);
-    }
-  });
-  ctx.globalAlpha = 1;
+  low.sort((a, b) => a[1] - b[1]);
+  return low[0][0];
 }

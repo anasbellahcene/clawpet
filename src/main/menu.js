@@ -33,7 +33,6 @@ function buildMenuTemplate({ sendAction, isVisible, toggleVisible, displayCount,
 
   return [
     { label: needsSummary(current.needs), enabled: false },
-    { label: 'Show Stats', click: () => sendAction('stats') },
     {
       label: 'Feed',
       submenu: [

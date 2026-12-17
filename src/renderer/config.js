@@ -151,9 +151,9 @@ export const FOODS = {
 };
 export const FOOD_PIXEL = 4;
 
-// Small icons for the stats panel and thought bubbles.
-export const ICONS = {
-  apple: ['..X..', '.XXX.', 'XXXXX', 'XXXXX', '.XXX.'],
-  bolt: ['..XXX', '.XX..', 'XXXX.', '..XX.', '.X...'],
-  heart: ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'],
+// Thought bubbles shown only when a need runs low.
+export const NEED_BUBBLES = {
+  hungry: { glyph: ['..X..', '.XXX.', 'XXXXX', 'XXXXX', '.XXX.'], color: '#E2483D' }, // apple
+  tired: { glyph: ['XXXX', '..X.', '.X..', 'XXXX'], color: '#B9C4D6' }, // drowsy z
+  sad: { glyph: ['.X.X.', 'XX.XX', 'XXX.X', '.X.X.', '..X..'], color: '#B07A88' }, // broken heart
 };

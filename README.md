@@ -4,7 +4,7 @@ Mascota de escritorio pixel-art para Windows, hecha con Electron. Camina por enc
 
 Tiene vida propia:
 
-- **Necesidades**: hambre, energía y ánimo bajan con el tiempo (también con la app cerrada, con un mínimo). Cansada duerme más, triste baila menos y con hambre sueña con manzanas. Pasa el ratón por encima para ver sus barras.
+- **Necesidades**: hambre, energía y ánimo bajan con el tiempo (también con la app cerrada, con un mínimo). Cansada duerme más, triste baila menos y con hambre sueña con manzanas. Lo notarás en su cara, y si algo va mal verás un bocadillo sobre su cabeza (manzana, "z" o corazón roto). Los porcentajes están en el menú.
 - **Comida**: dale galletas, peces o manzanas desde el menú; irá a por ellas, aunque tenga que saltar.
 - **Ventanas**: aterriza sobre las ventanas abiertas, sube a ellas con cohetes, viaja encima si las mueves y se cae si las cierras.
 - **Cursor**: a veces te persigue, y se asusta si pasas el ratón muy rápido.
@@ -18,7 +18,6 @@ Tiene vida propia:
 | Doble clic | Paracaídas |
 | Arrastrar y soltar | Lanzarla; si la sueltas alta, abre el paracaídas |
 | Frotar con el ratón | Caricias ❤ |
-| Pasar el ratón por encima | Panel con hambre, energía y ánimo |
 | Clic derecho / icono de la bandeja | Menú: comida, trucos, tamaño, pausa, trepar ventanas, cambiar de monitor, arranque con Windows, ocultar, salir |
 
 ## Desarrollo
@@ -49,7 +48,7 @@ src/
     particles.js     partículas
     input.js         ratón, teclado y click-through
     world.js         suelo, plataformas (ventanas) y monitores vecinos
-    needs.js         hambre/energía/ánimo y panel de estadísticas
+    needs.js         hambre/energía/ánimo
     food.js          comida que cae y se come
 ```
 

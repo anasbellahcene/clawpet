@@ -114,7 +114,7 @@ let fxCanvasDirty = true;
 
 /**
  * Renders square pixel particles and bitmap glyphs on the fullscreen FX layer.
- * `overlays` draws extra layers (food, stats panel) on the same canvas.
+ * `overlays` draws extra layers (food) on the same canvas.
  */
 export function renderParticles(overlays = null) {
   // Clearing a fullscreen canvas every frame is the most expensive thing we
