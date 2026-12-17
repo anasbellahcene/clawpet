@@ -96,6 +96,31 @@ ipcMain.on('show-context-menu', (event, payload = {}) => {
       label: 'Rocket Dash',
       click: () => event.sender.send('pet-action', 'dash'),
     },
+    {
+      label: 'Animations',
+      submenu: [
+        {
+          label: 'Dance',
+          click: () => event.sender.send('pet-action', 'dance'),
+        },
+        {
+          label: 'Cool Sunglasses',
+          click: () => event.sender.send('pet-action', 'sunglasses'),
+        },
+        {
+          label: 'Backflip',
+          click: () => event.sender.send('pet-action', 'backflip'),
+        },
+        {
+          label: 'Take a Nap',
+          click: () => event.sender.send('pet-action', 'sleep'),
+        },
+        {
+          label: 'Give Love',
+          click: () => event.sender.send('pet-action', 'love'),
+        },
+      ],
+    },
     { type: 'separator' },
     {
       label: isWalkingPaused ? 'Resume Walking' : 'Pause Walking',
