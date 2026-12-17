@@ -1,16 +1,3 @@
-:root {
-  --pet-width: 84px;
-  --pet-height: 57px;
-
-  /* Orange voxel palette with top highlight, front face, and depth shading */
-  --voxel-orange-top: #ff9d5c;
-  --voxel-orange-main: #ea6f38;
-  --voxel-orange-side: #cc5321;
-  --voxel-orange-dark: #943412;
-  --voxel-outline: #3a170a;
-  --voxel-eye: #151110;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -34,346 +21,35 @@ body {
   background: transparent;
 }
 
-/* Soft pixel-inspired floor shadow that scales dynamically with jump height */
-#pet-shadow {
+/* Fullscreen pixel-art effects layer (smoke puffs, takeoff/landing dust) */
+#fx-canvas {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 64px;
-  height: 10px;
-  border-radius: 50%;
-  background: rgba(20, 12, 8, 0.28);
-  filter: blur(2px);
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
-  will-change: transform, opacity;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
-/* Interactive mascot root positioned in screen space via translate3d */
+/* Interactive mascot hitbox positioned via translate3d */
 #pet {
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--pet-width);
-  height: var(--pet-height);
   cursor: grab;
   outline: none;
   will-change: transform;
-  --look-x: 0px;
-  --drag-tilt: 0deg;
 }
 
-#pet:focus-visible {
-  filter: drop-shadow(0 0 6px rgba(255, 165, 92, 0.85));
-}
-
-/* Outer rig handles physics squash-and-stretch and drag tilt */
-.pet-rig {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-origin: 50% 100%;
-  transition: transform 90ms ease-out;
-}
-
-/* Torso group (body + lateral arms) handles gentle idle breathing */
-.pet-torso-group {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 84px;
-  height: 42px;
-  z-index: 2;
-  transform-origin: 50% 100%;
-  animation: pet-breathe 2.6s ease-in-out infinite;
-}
-
-/* Main rectangular orange voxel body */
-.voxel-body {
-  position: absolute;
-  left: 12px;
-  top: 0;
-  width: 60px;
-  height: 42px;
-  background: var(--voxel-orange-main);
-  box-shadow:
-    inset 0 5px 0 0 var(--voxel-orange-top),
-    inset 4px 0 0 0 rgba(255, 184, 128, 0.35),
-    inset -5px 0 0 0 var(--voxel-orange-side),
-    inset 0 -5px 0 0 var(--voxel-orange-dark),
-    0 0 0 2px var(--voxel-outline);
-  z-index: 2;
-}
-
-/* Face container shifts horizontally in the movement direction */
-.pet-face {
-  position: absolute;
-  inset: 0;
-  transform: translateX(var(--look-x));
-  transition: transform 140ms ease-out;
-}
-
-/* Vertical black pixel eyes */
-.voxel-eye {
-  position: absolute;
-  top: 13px;
-  width: 6px;
-  height: 15px;
-  background: var(--voxel-eye);
-  transform-origin: 50% 55%;
-  transition: transform 65ms ease-in-out;
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.12);
-}
-
-.eye-left {
-  left: 15px;
-}
-
-.eye-right {
-  left: 39px;
-}
-
-/* Short lateral voxel arms */
-.voxel-arm {
-  position: absolute;
-  top: 17px;
-  width: 12px;
-  height: 12px;
-  background: var(--voxel-orange-main);
-  box-shadow:
-    inset 0 3px 0 0 var(--voxel-orange-top),
-    inset -3px 0 0 0 var(--voxel-orange-side),
-    inset 0 -3px 0 0 var(--voxel-orange-dark),
-    0 0 0 2px var(--voxel-outline);
-  z-index: 1;
-  transition: transform 110ms ease-out;
-}
-
-.arm-left {
-  left: 0;
-  transform-origin: 100% 50%;
-}
-
-.arm-right {
-  right: 0;
-  transform-origin: 0% 50%;
-}
-
-/* Four short bottom voxel legs aligned in two balanced pairs */
-.pet-legs {
-  position: absolute;
-  left: 12px;
-  top: 42px;
-  width: 60px;
-  height: 15px;
-  z-index: 1;
-}
-
-.voxel-leg {
-  position: absolute;
-  top: 0;
-  width: 8px;
-  height: 15px;
-  background: var(--voxel-orange-main);
-  box-shadow:
-    inset -3px 0 0 0 var(--voxel-orange-side),
-    inset 0 -4px 0 0 var(--voxel-orange-dark),
-    0 0 0 2px var(--voxel-outline);
-  transform-origin: 50% 0%;
-}
-
-.leg-1 {
-  left: 6px;
-}
-
-.leg-2 {
-  left: 18px;
-}
-
-.leg-3 {
-  left: 34px;
-}
-
-.leg-4 {
-  left: 46px;
-}
-
-/* === State: Blinking === */
-#pet.is-blinking .voxel-eye {
-  transform: scaleY(0.14);
-}
-
-/* === State: Walking === */
-#pet.is-walking .pet-torso-group {
-  animation: pet-walk-bob 0.36s ease-in-out infinite;
-}
-
-#pet.is-walking .arm-left {
-  animation: pet-arm-swing-left 0.36s ease-in-out infinite;
-}
-
-#pet.is-walking .arm-right {
-  animation: pet-arm-swing-right 0.36s ease-in-out infinite;
-}
-
-#pet.is-walking .leg-1,
-#pet.is-walking .leg-3 {
-  animation: pet-step-a 0.36s steps(2, end) infinite;
-}
-
-#pet.is-walking .leg-2,
-#pet.is-walking .leg-4 {
-  animation: pet-step-b 0.36s steps(2, end) infinite;
-}
-
-/* === State: Jumping / Airborne === */
-#pet.is-jumping .pet-rig {
-  transform: scale(0.93, 1.09);
-}
-
-#pet.is-jumping .pet-torso-group {
-  animation: none;
-}
-
-#pet.is-jumping .arm-left {
-  transform: translateY(-4px) rotate(16deg);
-}
-
-#pet.is-jumping .arm-right {
-  transform: translateY(-4px) rotate(-16deg);
-}
-
-#pet.is-jumping .voxel-leg {
-  transform: translateY(-2px) scaleY(0.9);
-}
-
-/* === State: Landing Squash === */
-#pet.is-landing .pet-rig {
-  animation: pet-land-squash 170ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-/* === State: Dragging === */
 #pet.is-dragging {
   cursor: grabbing;
 }
 
-#pet.is-dragging .pet-rig {
-  transform: rotate(var(--drag-tilt)) scale(0.96, 1.05);
-  transition: transform 50ms linear;
-}
-
-#pet.is-dragging .pet-torso-group {
-  animation: none;
-}
-
-#pet.is-dragging .arm-left {
-  transform: translateY(-5px) rotate(22deg);
-}
-
-#pet.is-dragging .arm-right {
-  transform: translateY(-5px) rotate(-22deg);
-}
-
-#pet.is-dragging .leg-1,
-#pet.is-dragging .leg-3 {
-  animation: pet-dangle-a 0.28s ease-in-out infinite alternate;
-}
-
-#pet.is-dragging .leg-2,
-#pet.is-dragging .leg-4 {
-  animation: pet-dangle-b 0.28s ease-in-out infinite alternate;
-}
-
-/* === Keyframes === */
-@keyframes pet-breathe {
-  0%,
-  100% {
-    transform: translateY(0px) scale(1, 1);
-  }
-  50% {
-    transform: translateY(1.5px) scale(1.025, 0.965);
-  }
-}
-
-@keyframes pet-walk-bob {
-  0%,
-  100% {
-    transform: translateY(0px) rotate(-1.5deg);
-  }
-  50% {
-    transform: translateY(-2.5px) rotate(1.5deg);
-  }
-}
-
-@keyframes pet-arm-swing-left {
-  0%,
-  100% {
-    transform: translateY(0px) rotate(-6deg);
-  }
-  50% {
-    transform: translateY(-1.5px) rotate(8deg);
-  }
-}
-
-@keyframes pet-arm-swing-right {
-  0%,
-  100% {
-    transform: translateY(-1.5px) rotate(-8deg);
-  }
-  50% {
-    transform: translateY(0px) rotate(6deg);
-  }
-}
-
-@keyframes pet-step-a {
-  0% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-  100% {
-    transform: translateY(0px);
-  }
-}
-
-@keyframes pet-step-b {
-  0% {
-    transform: translateY(-4px);
-  }
-  50% {
-    transform: translateY(0px);
-  }
-  100% {
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes pet-land-squash {
-  0% {
-    transform: scale(1.13, 0.85);
-  }
-  65% {
-    transform: scale(0.97, 1.03);
-  }
-  100% {
-    transform: scale(1, 1);
-  }
-}
-
-@keyframes pet-dangle-a {
-  from {
-    transform: rotate(-10deg);
-  }
-  to {
-    transform: rotate(10deg);
-  }
-}
-
-@keyframes pet-dangle-b {
-  from {
-    transform: rotate(10deg);
-  }
-  to {
-    transform: rotate(-10deg);
-  }
+/* Sprite canvas extends above and beside the hitbox for parachute and boosters */
+#pet-canvas {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }

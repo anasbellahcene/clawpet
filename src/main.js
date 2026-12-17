@@ -89,6 +89,15 @@ ipcMain.on('show-context-menu', (event, payload = {}) => {
       click: () => event.sender.send('pet-action', 'jump'),
     },
     {
+      label: 'Parachute Drop',
+      click: () => event.sender.send('pet-action', 'parachute'),
+    },
+    {
+      label: 'Rocket Dash',
+      click: () => event.sender.send('pet-action', 'dash'),
+    },
+    { type: 'separator' },
+    {
       label: isWalkingPaused ? 'Resume Walking' : 'Pause Walking',
       click: () => event.sender.send('pet-action', 'toggle-walk'),
     },
