@@ -1,0 +1,25 @@
+{
+  "name": "clawpet",
+  "version": "1.0.0",
+  "description": "Minimalist orange voxel desktop pet built with Electron",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anasbellahcene/clawpet.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/anasbellahcene/clawpet/issues"
+  },
+  "homepage": "https://github.com/anasbellahcene/clawpet#readme",
+  "devDependencies": {
+    "electron": "^45.8.1"
+  }
+}

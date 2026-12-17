@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClawPet</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="stage" aria-label="ClawPet desktop stage">
+      <div id="pet-shadow" aria-hidden="true"></div>
+
+      <div
+        id="pet"
+        role="button"
+        tabindex="0"
+        aria-label="ClawPet orange voxel mascot"
+        title="Click to jump, drag to move, right-click for menu"
+      >
+        <div class="pet-rig">
+          <div class="pet-torso-group">
+            <div class="voxel-arm arm-left" aria-hidden="true"></div>
+
+            <div class="voxel-body">
+              <div class="pet-face" aria-hidden="true">
+                <div class="voxel-eye eye-left"></div>
+                <div class="voxel-eye eye-right"></div>
+              </div>
+            </div>
+
+            <div class="voxel-arm arm-right" aria-hidden="true"></div>
+          </div>
+
+          <div class="pet-legs" aria-hidden="true">
+            <div class="voxel-leg leg-1"></div>
+            <div class="voxel-leg leg-2"></div>
+            <div class="voxel-leg leg-3"></div>
+            <div class="voxel-leg leg-4"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script src="pet.js"></script>
+  </body>
+</html>
