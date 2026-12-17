@@ -9,18 +9,40 @@ const SIZE_LABELS = {
   huge: 'Huge',
 };
 
+/** One-line status such as "Food 80% · Energy 64% · Mood 92%". */
+function needsSummary(needs) {
+  if (!needs) {
+    return 'ClawPet';
+  }
+  const pct = (value) => `${Math.round(value)}%`;
+  return `Food ${pct(needs.satiety)} · Energy ${pct(needs.energy)} · Mood ${pct(needs.happiness)}`;
+}
+
 /**
  * @param {object} ctx
  * @param {(action: string) => void} ctx.sendAction  Forwards a trick to the renderer.
  * @param {boolean} ctx.isVisible                    Whether the pet window is shown.
  * @param {() => void} ctx.toggleVisible
+ * @param {number} ctx.displayCount
+ * @param {() => void} ctx.moveToNextDisplay
  */
-function buildMenuTemplate({ sendAction, isVisible, toggleVisible }) {
+function buildMenuTemplate({ sendAction, isVisible, toggleVisible, displayCount, moveToNextDisplay }) {
   const current = settings.get();
   const canAutostart = app.isPackaged;
   const openAtLogin = canAutostart && app.getLoginItemSettings().openAtLogin;
 
   return [
+    { label: needsSummary(current.needs), enabled: false },
+    { label: 'Show Stats', click: () => sendAction('stats') },
+    {
+      label: 'Feed',
+      submenu: [
+        { label: 'Cookie', click: () => sendAction('feed-cookie') },
+        { label: 'Fish', click: () => sendAction('feed-fish') },
+        { label: 'Apple', click: () => sendAction('feed-apple') },
+      ],
+    },
+    { type: 'separator' },
     { label: 'Jump', click: () => sendAction('jump') },
     { label: 'Parachute Drop', click: () => sendAction('parachute') },
     { label: 'Rocket Dash', click: () => sendAction('dash') },
@@ -50,6 +72,13 @@ function buildMenuTemplate({ sendAction, isVisible, toggleVisible }) {
         click: () => settings.update({ size }),
       })),
     },
+    {
+      label: 'Climb on Windows',
+      type: 'checkbox',
+      checked: current.climbWindows,
+      click: () => settings.update({ climbWindows: !current.climbWindows }),
+    },
+    ...(displayCount > 1 ? [{ label: 'Move to Next Display', click: moveToNextDisplay }] : []),
     { label: 'Reset Position', click: () => sendAction('reset') },
     { type: 'separator' },
     {

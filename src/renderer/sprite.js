@@ -2,7 +2,8 @@
 // plus the DOM transform (position, tilt, backflip rotation).
 import { BEHAVIOR, CHAR_ORIGIN_X, CHAR_ORIGIN_Y, PALETTE, PET_HEIGHT, PET_WIDTH, PHYSICS, PIXEL_SIZE } from './config.js';
 import { petCanvas, petCtx, petEl } from './dom.js';
-import { clamp, pointer, state } from './state.js';
+import { needs } from './needs.js';
+import { clamp, pointer, state, WALKING_MODES } from './state.js';
 
 const LEG_XS = [3, 5, 8, 10];
 
@@ -268,7 +269,9 @@ function renderPetSprite() {
   petCtx.clearRect(0, 0, petCanvas.width, petCanvas.height);
 
   const onFloor = state.isGrounded && !state.isDragging;
-  const isWalking = onFloor && state.mode === 'walking';
+  const isWalking = onFloor && WALKING_MODES.has(state.mode);
+  const isEating = onFloor && state.mode === 'eating';
+  const isRocketUp = !state.isGrounded && !state.isDragging && state.isRocketJump && state.vy < 0;
   const isDashCharge = onFloor && state.mode === 'dash-charge';
   const isDashing = onFloor && state.mode === 'dashing';
   const isDashSkid = onFloor && state.mode === 'dash-skid';
@@ -298,7 +301,8 @@ function renderPetSprite() {
     // Standard / Walking / Dash / Jump / Drag / Sunglasses / Petted body
     const dashHoverY = isDashing ? (Math.floor(state.animTime * 16) % 2 === 0 ? -1 : -2) : 0;
     const petBounceY = isPetted && Math.floor(state.animTime * 7) % 2 === 0 ? 1 : 0;
-    const squashDip = isSquashed || isDashCharge ? 1 : 0;
+    const chompFrame = isEating ? Math.floor(state.animTime * 7) % 2 : 0;
+    const squashDip = isSquashed || isDashCharge || chompFrame === 1 ? 1 : 0;
     const walkFrame = Math.floor(state.animTime * 9) % 4;
     const walkBobY = isWalking && walkFrame % 2 === 1 ? -1 : 0;
 
@@ -307,7 +311,7 @@ function renderPetSprite() {
     fillPx(2, bodyY, 10, bodyH, PALETTE.body);
 
     // Arms or rocket boosters
-    if (isDashing || isDashCharge) {
+    if (isDashing || isDashCharge || isRocketUp) {
       drawRocketBoosters(isDashCharge);
     } else if (isArmsUp) {
       fillPx(0, -1 + dashHoverY, 2, 2, PALETTE.body);
@@ -356,7 +360,14 @@ function renderPetSprite() {
     // Facial expressions
     const eyeBaseY = 2 + bodyY;
 
-    if (state.isParachuting || isPetted) {
+    const isCalm = isIdle || isWalking;
+
+    if (isEating) {
+      drawHappyEyes(eyeBaseY);
+      if (chompFrame === 0) {
+        fillPx(6, eyeBaseY + 2, 2, 1, PALETTE.eye); // open mouth
+      }
+    } else if (state.isParachuting || isPetted) {
       drawHappyEyes(eyeBaseY);
       if (isPetted) {
         // Rosy blush cheeks
@@ -367,10 +378,16 @@ function renderPetSprite() {
       // Determined narrowed eyes before takeoff
       fillPx(4 + state.facing, eyeBaseY + 1, 2, 1, PALETTE.eye);
       fillPx(8 + state.facing, eyeBaseY + 1, 2, 1, PALETTE.eye);
-    } else if (state.isBlinking && !isDashing && !isSunglasses) {
+    } else if ((state.isBlinking && !isDashing && !isSunglasses) || (isCalm && needs.energy < 25)) {
+      // Blink, or droopy half-closed eyes when exhausted
       fillPx(4 + lookX, eyeBaseY + 1, 1, 1, PALETTE.eye);
       fillPx(9 + lookX, eyeBaseY + 1, 1, 1, PALETTE.eye);
     } else {
+      if (isCalm && needs.happiness < 30) {
+        // Worried brows slanting up toward the middle
+        fillPx(3 + lookX, eyeBaseY - 1, 1, 1, PALETTE.eye);
+        fillPx(10 + lookX, eyeBaseY - 1, 1, 1, PALETTE.eye);
+      }
       fillPx(4 + lookX, eyeBaseY, 1, 2, PALETTE.eye);
       fillPx(9 + lookX, eyeBaseY, 1, 2, PALETTE.eye);
     }

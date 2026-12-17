@@ -2,12 +2,17 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen } = require('electron');
 const settings = require('./main/settings');
 const { buildMenuTemplate } = require('./main/menu');
+const { startWindowWatcher } = require('./main/window-watcher');
 
 const IS_DEV = process.argv.includes('--dev');
 const ASSETS_DIR = path.join(__dirname, '..', 'assets');
 
 let mainWindow = null;
 let tray = null;
+let currentDisplayId = null;
+let stopWatcher = null;
+let lastSegments = [];
+let lastPlatformsJson = '';
 
 // Only one ClawPet at a time: a second launch just brings the first one back.
 if (!app.requestSingleInstanceLock()) {
@@ -19,36 +24,168 @@ if (!app.requestSingleInstanceLock()) {
 
 app.setAppUserModelId('com.anasbellahcene.clawpet');
 
+function log(message) {
+  if (IS_DEV) {
+    console.log(`[clawpet] ${message}`);
+  }
+}
+
+function isAlive() {
+  return mainWindow && !mainWindow.isDestroyed();
+}
+
 /** Ignores IPC from anything other than our own pet window. */
 function isFromPet(event) {
-  return mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents;
+  return isAlive() && event.sender === mainWindow.webContents;
+}
+
+function send(channel, payload) {
+  if (isAlive()) {
+    mainWindow.webContents.send(channel, payload);
+  }
 }
 
 function sendAction(action) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('pet:action', action);
-  }
+  send('pet:action', action);
+}
+
+function currentZoom() {
+  return settings.zoomFor(settings.get().size);
+}
+
+// ------------------------------------------------------------------ displays
+
+function getCurrentDisplay() {
+  return screen.getAllDisplays().find((d) => d.id === currentDisplayId) || screen.getPrimaryDisplay();
+}
+
+/** Display directly to the left (-1) or right (1) of `display`, sharing some height. */
+function neighbour(display, dir) {
+  const b = display.bounds;
+  return (
+    screen.getAllDisplays().find((d) => {
+      if (d.id === display.id) return false;
+      const o = d.bounds;
+      const touches = dir > 0 ? Math.abs(o.x - (b.x + b.width)) <= 2 : Math.abs(o.x + o.width - b.x) <= 2;
+      const overlapsVertically = o.y < b.y + b.height && o.y + o.height > b.y;
+      return touches && overlapsVertically;
+    }) || null
+  );
+}
+
+function sendDisplays() {
+  const display = getCurrentDisplay();
+  send('world:displays', {
+    hasLeft: Boolean(neighbour(display, -1)),
+    hasRight: Boolean(neighbour(display, 1)),
+  });
 }
 
 /**
- * Syncs the transparent overlay window to the primary display's work area
- * (excluding the Windows taskbar so the pet walks right above it).
+ * Moves the transparent overlay onto a display's work area (excluding the
+ * taskbar so the pet walks right above it).
  */
-function syncWindowToWorkArea() {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    return;
+function placeOnDisplay(display) {
+  currentDisplayId = display.id;
+  if (isAlive()) {
+    mainWindow.setBounds(display.workArea);
   }
-  mainWindow.setBounds(screen.getPrimaryDisplay().workArea);
+  sendDisplays();
+  sendPlatforms(true);
 }
 
+function crossDisplay(dir) {
+  const target = neighbour(getCurrentDisplay(), dir);
+  if (!target) {
+    sendDisplays();
+    return;
+  }
+  placeOnDisplay(target);
+  settings.update({ displayId: target.id }, { silent: true });
+  send('world:arrived', dir);
+}
+
+function moveToNextDisplay() {
+  const all = screen.getAllDisplays().sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
+  if (all.length < 2) return;
+  const index = all.findIndex((d) => d.id === getCurrentDisplay().id);
+  const next = all[(index + 1) % all.length];
+  placeOnDisplay(next);
+  settings.update({ displayId: next.id }, { silent: true });
+  sendAction('reset');
+}
+
+function onDisplaysChanged() {
+  placeOnDisplay(getCurrentDisplay());
+  refreshTrayMenu();
+}
+
+// ------------------------------------------------------- window platforms
+
+/**
+ * Converts raw physical-pixel window edges into the page's CSS pixels
+ * (relative to our window, divided by the zoom factor) and sends them over.
+ */
+function sendPlatforms(force = false) {
+  if (!isAlive()) return;
+  const bounds = mainWindow.getBounds();
+  const zoom = currentZoom();
+  const width = bounds.width / zoom;
+  const height = bounds.height / zoom;
+
+  const platforms = [];
+  for (const [id, left, right, top, windowLeft] of lastSegments) {
+    const a = screen.screenToDipPoint({ x: left, y: top });
+    const b = screen.screenToDipPoint({ x: right, y: top });
+    const w = screen.screenToDipPoint({ x: windowLeft, y: top });
+    const p = {
+      id: String(id),
+      x1: Math.max(0, (a.x - bounds.x) / zoom),
+      x2: Math.min(width, (b.x - bounds.x) / zoom),
+      y: (a.y - bounds.y) / zoom,
+      wx: (w.x - bounds.x) / zoom,
+    };
+    if (p.x2 - p.x1 > 20 && p.y > 0 && p.y < height) {
+      platforms.push(p);
+    }
+  }
+
+  const json = JSON.stringify(platforms);
+  if (force || json !== lastPlatformsJson) {
+    lastPlatformsJson = json;
+    send('world:platforms', platforms);
+  }
+}
+
+function syncWindowWatcher() {
+  const enabled = settings.get().climbWindows;
+  if (enabled && !stopWatcher) {
+    stopWatcher = startWindowWatcher(
+      (segments) => {
+        lastSegments = segments;
+        sendPlatforms();
+      },
+      { log }
+    );
+  } else if (!enabled && stopWatcher) {
+    stopWatcher();
+    stopWatcher = null;
+    lastSegments = [];
+    sendPlatforms(true);
+  }
+}
+
+// ---------------------------------------------------------------- window
+
 function applyZoom() {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.setZoomFactor(settings.zoomFor(settings.get().size));
+  if (isAlive()) {
+    mainWindow.webContents.setZoomFactor(currentZoom());
+    sendPlatforms(true);
   }
 }
 
 function showPet() {
-  if (!mainWindow || mainWindow.isDestroyed()) {
+  if (!isAlive()) {
     createWindow();
     return;
   }
@@ -58,7 +195,7 @@ function showPet() {
 }
 
 function togglePetVisible() {
-  if (mainWindow && mainWindow.isVisible()) {
+  if (isAlive() && mainWindow.isVisible()) {
     mainWindow.hide();
     refreshTrayMenu();
   } else {
@@ -69,8 +206,10 @@ function togglePetVisible() {
 function menuContext() {
   return {
     sendAction,
-    isVisible: Boolean(mainWindow && mainWindow.isVisible()),
+    isVisible: Boolean(isAlive() && mainWindow.isVisible()),
     toggleVisible: togglePetVisible,
+    displayCount: screen.getAllDisplays().length,
+    moveToNextDisplay,
   };
 }
 
@@ -78,13 +217,11 @@ function menuContext() {
  * Creates the frameless, transparent, always-on-top desktop overlay window.
  */
 function createWindow() {
-  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
+  const display = getCurrentDisplay();
+  currentDisplayId = display.id;
 
   mainWindow = new BrowserWindow({
-    x,
-    y,
-    width,
-    height,
+    ...display.workArea,
     show: false,
     transparent: true,
     frame: false,
@@ -118,7 +255,10 @@ function createWindow() {
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  mainWindow.webContents.on('did-finish-load', applyZoom);
+  mainWindow.webContents.on('did-finish-load', () => {
+    applyZoom();
+    sendDisplays();
+  });
 
   if (IS_DEV) {
     mainWindow.webContents.on('console-message', (event) => {
@@ -173,6 +313,18 @@ function registerIpc() {
     }
   });
 
+  ipcMain.on('pet:save-needs', (event, needs) => {
+    if (isFromPet(event)) {
+      settings.update({ needs }, { silent: true });
+    }
+  });
+
+  ipcMain.on('pet:cross-display', (event, dir) => {
+    if (isFromPet(event) && (dir === -1 || dir === 1)) {
+      crossDisplay(dir);
+    }
+  });
+
   ipcMain.on('settings:get', (event) => {
     event.returnValue = settings.get();
   });
@@ -180,24 +332,33 @@ function registerIpc() {
 
 function start() {
   settings.load();
+  currentDisplayId = settings.get().displayId;
   registerIpc();
   createWindow();
   createTray();
+  syncWindowWatcher();
 
   settings.onChange((next) => {
     applyZoom();
+    syncWindowWatcher();
     refreshTrayMenu();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('settings:changed', next);
-    }
+    send('settings:changed', next);
   });
 
-  // Keep overlay bounds synchronized if display resolution or taskbar changes.
-  screen.on('display-metrics-changed', syncWindowToWorkArea);
-  screen.on('display-removed', syncWindowToWorkArea);
+  // Keep the overlay matched to its display when resolution, scaling,
+  // taskbar or the monitor layout changes.
+  screen.on('display-metrics-changed', onDisplaysChanged);
+  screen.on('display-added', onDisplaysChanged);
+  screen.on('display-removed', onDisplaysChanged);
 }
 
-app.on('before-quit', () => settings.flush());
+app.on('before-quit', () => {
+  if (stopWatcher) {
+    stopWatcher();
+    stopWatcher = null;
+  }
+  settings.flush();
+});
 
 // The tray keeps the app alive; quitting is explicit from the menu.
 app.on('window-all-closed', () => {});

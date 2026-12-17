@@ -108,3 +108,52 @@ export const BLINK = {
   doubleBlinkChance: 0.2,
   doubleBlinkGapMs: 125,
 };
+
+// Tamagotchi-style needs, all on a 0-100 scale where 100 is best.
+export const NEEDS = {
+  lowThreshold: 30,
+  satietyDecayPerHour: 30,
+  energyDecayPerHour: 22,
+  energySleepGainPerMinute: 55,
+  happinessDecayPerHour: 18,
+  hungryHappinessDecayPerHour: 25,
+  // While the app is closed needs still drift, but never below this floor.
+  offlineFloor: 25,
+  maxOfflineHours: 12,
+  pettingHappiness: 12,
+  trickHappiness: 2,
+  trickEnergyCost: 1.5,
+};
+
+// Multi-colour pixel food sprites: each char maps to a colour in `colors`.
+export const FOODS = {
+  cookie: {
+    satiety: 20,
+    happiness: 8,
+    energy: 0,
+    colors: { C: '#C98A4B', d: '#5B3A1E' },
+    rows: ['.CCCC.', 'CCdCCC', 'CCCCdC', 'CdCCCC', 'CCCdCC', '.CCCC.'],
+  },
+  fish: {
+    satiety: 35,
+    happiness: 4,
+    energy: 0,
+    colors: { F: '#7FB3D5', e: '#181514', T: '#5D8FB5' },
+    rows: ['...FF...', '.FFFFF.T', 'FFeFFFTT', '.FFFFF.T', '...FF...'],
+  },
+  apple: {
+    satiety: 25,
+    happiness: 3,
+    energy: 6,
+    colors: { R: '#E2483D', h: '#FF9A8F', s: '#4E7D2F' },
+    rows: ['..s..', '.RRR.', 'RRRRR', 'RhRRR', 'RRRRR', '.RRR.'],
+  },
+};
+export const FOOD_PIXEL = 4;
+
+// Small icons for the stats panel and thought bubbles.
+export const ICONS = {
+  apple: ['..X..', '.XXX.', 'XXXXX', 'XXXXX', '.XXX.'],
+  bolt: ['..XXX', '.XX..', 'XXXX.', '..XX.', '.X...'],
+  heart: ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'],
+};

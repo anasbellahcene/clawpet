@@ -14,7 +14,27 @@ const DEFAULTS = {
   walkingPaused: false,
   size: 'normal',
   positionRatio: 0.74,
+  climbWindows: true,
+  displayId: null,
+  needs: null, // { satiety, energy, happiness, savedAt }
 };
+
+const NEED_KEYS = ['satiety', 'energy', 'happiness'];
+
+function sanitizeNeeds(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const clean = {};
+  for (const key of NEED_KEYS) {
+    if (!Number.isFinite(raw[key])) {
+      return null;
+    }
+    clean[key] = Math.min(100, Math.max(0, raw[key]));
+  }
+  clean.savedAt = Number.isFinite(raw.savedAt) ? raw.savedAt : Date.now();
+  return clean;
+}
 
 let current = { ...DEFAULTS };
 let filePath = null;
@@ -36,6 +56,13 @@ function sanitize(raw) {
   if (Number.isFinite(raw.positionRatio)) {
     clean.positionRatio = Math.min(1, Math.max(0, raw.positionRatio));
   }
+  if (typeof raw.climbWindows === 'boolean') {
+    clean.climbWindows = raw.climbWindows;
+  }
+  if (Number.isFinite(raw.displayId)) {
+    clean.displayId = raw.displayId;
+  }
+  clean.needs = sanitizeNeeds(raw.needs);
   return clean;
 }
 

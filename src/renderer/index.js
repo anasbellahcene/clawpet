@@ -1,4 +1,5 @@
-// Renderer entry point: wires settings and IPC actions, then runs the frame loop.
+// Renderer entry point: wires settings, needs, the world feed and IPC actions,
+// then runs the frame loop.
 import { PHYSICS } from './config.js';
 import {
   resetPosition,
@@ -14,11 +15,14 @@ import {
   triggerSunglasses,
 } from './actions.js';
 import { resizeFxCanvas, setupCanvases } from './dom.js';
-import { bindInput, syncClickThrough } from './input.js';
+import { hasFood, renderFood, spawnFood, updateFood } from './food.js';
+import { bindInput, isPointOverPet, syncClickThrough } from './input.js';
+import { initNeeds, isHudVisible, renderHud, showHudFor, snapshotNeeds, tickNeeds, updateHud } from './needs.js';
 import { markFxDirty, renderParticles, updateParticles } from './particles.js';
-import { updatePhysics } from './physics.js';
+import { arriveFromDisplay, updatePhysics } from './physics.js';
 import { renderPet } from './sprite.js';
-import { clamp, getGroundY, getMaxX, getMinX, getPositionRatio, state } from './state.js';
+import { clamp, getGroundY, getMaxX, getMinX, getPositionRatio, pointer, state } from './state.js';
+import { setDisplays, setPlatforms } from './world.js';
 
 const bridge = window.clawpet;
 
@@ -32,6 +36,10 @@ const ACTIONS = {
   sleep: triggerSleep,
   love: triggerPetted,
   reset: () => resetPosition(),
+  'feed-cookie': () => spawnFood('cookie'),
+  'feed-fish': () => spawnFood('fish'),
+  'feed-apple': () => spawnFood('apple'),
+  stats: () => showHudFor(4),
 };
 
 function applySettings(settings) {
@@ -39,21 +47,23 @@ function applySettings(settings) {
 }
 
 /**
- * Persists the resting position (as a screen ratio) a few seconds after the
- * pet settles, so it reappears in the same spot next launch.
+ * Periodically persists the resting position (as a screen ratio) and needs,
+ * so the pet comes back in the same spot and mood next launch.
  */
-const POSITION_SAVE_INTERVAL = 4;
-let positionSaveTimer = 0;
+const SAVE_INTERVAL_SECONDS = 5;
+let saveTimer = 0;
 let lastSavedRatio = -1;
 
-function maybeSavePosition(dt) {
-  positionSaveTimer += dt;
-  if (positionSaveTimer < POSITION_SAVE_INTERVAL) {
+function periodicSave(dt) {
+  saveTimer += dt;
+  if (saveTimer < SAVE_INTERVAL_SECONDS) {
     return;
   }
-  positionSaveTimer = 0;
+  saveTimer = 0;
 
-  if (!state.isGrounded || state.isDragging) {
+  bridge.saveNeeds(snapshotNeeds());
+
+  if (!state.isGrounded || state.isDragging || state.platformId != null) {
     return;
   }
   const ratio = Math.round(getPositionRatio() * 1000) / 1000;
@@ -61,6 +71,11 @@ function maybeSavePosition(dt) {
     lastSavedRatio = ratio;
     bridge.savePosition(ratio);
   }
+}
+
+function drawOverlays(ctx) {
+  renderFood(ctx);
+  renderHud(ctx);
 }
 
 // Last known horizontal ratio, so a resize/zoom keeps the pet in the same relative spot.
@@ -72,14 +87,17 @@ function frame(now) {
   lastFrameTime = now;
   const dt = Math.min(Math.max(rawDt, 0), PHYSICS.maxDeltaSeconds);
 
+  tickNeeds(dt);
+  updateFood(dt);
   updateParticles(dt);
   updatePhysics(dt);
+  updateHud(dt, pointer.active && isPointOverPet(pointer.x, pointer.y));
   syncClickThrough();
-  maybeSavePosition(dt);
+  periodicSave(dt);
   lastRatio = getPositionRatio();
 
   renderPet();
-  renderParticles();
+  renderParticles(hasFood() || isHudVisible() ? drawOverlays : null);
 
   requestAnimationFrame(frame);
 }
@@ -88,6 +106,7 @@ function boot() {
   const settings = bridge.getSettings();
 
   setupCanvases();
+  initNeeds(settings.needs);
   resetPosition(settings.positionRatio);
   lastSavedRatio = settings.positionRatio;
   applySettings(settings);
@@ -100,15 +119,33 @@ function boot() {
     }
   });
   bridge.onSettingsChanged(applySettings);
+  bridge.onPlatforms(setPlatforms);
+  bridge.onDisplays(setDisplays);
+  let pendingArrivalDir = 0;
+  bridge.onDisplayArrived((dir) => {
+    arriveFromDisplay(dir);
+    // The window may resize a moment later on a display of another size.
+    pendingArrivalDir = dir;
+    setTimeout(() => {
+      pendingArrivalDir = 0;
+    }, 1000);
+  });
 
   window.addEventListener('resize', () => {
     resizeFxCanvas();
     markFxDirty();
+    if (pendingArrivalDir) {
+      arriveFromDisplay(pendingArrivalDir);
+      return;
+    }
     const minX = getMinX();
     const maxX = getMaxX();
+    state.platformId = null;
     state.x = clamp(minX + (maxX - minX) * lastRatio, minX, maxX);
     state.y = state.isGrounded ? getGroundY() : clamp(state.y, 16, getGroundY());
   });
+
+  window.addEventListener('beforeunload', () => bridge.saveNeeds(snapshotNeeds()));
 
   scheduleNextBlink();
   requestAnimationFrame(frame);

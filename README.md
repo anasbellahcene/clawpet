@@ -2,6 +2,14 @@
 
 Mascota de escritorio pixel-art para Windows, hecha con Electron. Camina por encima de la barra de tareas, salta, hace backflips, se lanza en paracaídas, despega con cohetes y duerme la siesta.
 
+Tiene vida propia:
+
+- **Necesidades**: hambre, energía y ánimo bajan con el tiempo (también con la app cerrada, con un mínimo). Cansada duerme más, triste baila menos y con hambre sueña con manzanas. Pasa el ratón por encima para ver sus barras.
+- **Comida**: dale galletas, peces o manzanas desde el menú; irá a por ellas, aunque tenga que saltar.
+- **Ventanas**: aterriza sobre las ventanas abiertas, sube a ellas con cohetes, viaja encima si las mueves y se cae si las cierras.
+- **Cursor**: a veces te persigue, y se asusta si pasas el ratón muy rápido.
+- **Varios monitores**: camina (o sale disparada) de una pantalla a la de al lado.
+
 ## Interacción
 
 | Gesto | Qué hace |
@@ -10,7 +18,8 @@ Mascota de escritorio pixel-art para Windows, hecha con Electron. Camina por enc
 | Doble clic | Paracaídas |
 | Arrastrar y soltar | Lanzarla; si la sueltas alta, abre el paracaídas |
 | Frotar con el ratón | Caricias ❤ |
-| Clic derecho / icono de la bandeja | Menú: trucos, tamaño, pausa, arranque con Windows, ocultar, salir |
+| Pasar el ratón por encima | Panel con hambre, energía y ánimo |
+| Clic derecho / icono de la bandeja | Menú: comida, trucos, tamaño, pausa, trepar ventanas, cambiar de monitor, arranque con Windows, ocultar, salir |
 
 ## Desarrollo
 
@@ -29,6 +38,7 @@ src/
   preload.js         API mínima expuesta al renderer (contextBridge)
   main/settings.js   ajustes persistentes (userData/settings.json)
   main/menu.js       menú compartido (clic derecho y bandeja)
+  main/window-watcher.js  bordes visibles de otras ventanas (PowerShell + user32/dwmapi)
   renderer/
     index.js         arranque y bucle de frames
     config.js        paleta, glifos y constantes de física
@@ -38,6 +48,9 @@ src/
     sprite.js        dibujado pixel-art
     particles.js     partículas
     input.js         ratón, teclado y click-through
+    world.js         suelo, plataformas (ventanas) y monitores vecinos
+    needs.js         hambre/energía/ánimo y panel de estadísticas
+    food.js          comida que cae y se come
 ```
 
 ## Publicar una versión

@@ -9,7 +9,8 @@ export const state = {
   facing: 1, // -1 = left, 1 = right
 
   // High-level autonomous/interactive mode:
-  // 'idle' | 'walking' | 'sleeping' | 'dancing' | 'sunglasses' | 'petted' | 'dash-charge' | 'dashing' | 'dash-skid'
+  // 'idle' | 'walking' | 'chasing' | 'seeking' | 'eating' | 'sleeping' | 'dancing' | 'sunglasses'
+  // | 'petted' | 'dash-charge' | 'dashing' | 'dash-skid'
   mode: 'idle',
   modeTimer: 2.0,
   modeElapsed: 0,
@@ -59,13 +60,40 @@ export const state = {
 
   // OS-level click-through sync
   isIgnoringMouse: true,
+
+  // Standing surface: null = taskbar floor, otherwise the id of a window top edge.
+  platformId: null,
+  platformWx: 0, // that window's left edge last frame, to ride along when it moves
+  ignorePlatformId: null, // don't re-land on the platform we just jumped off
+
+  // Targeted jumps (climbing onto windows, reaching food)
+  pendingJump: null, // { x, bottom, rocket } launched when the charge-up ends
+  isRocketJump: false,
+  noAirFriction: false,
+
+  // Food seeking and cursor reactions
+  targetFoodId: null,
+  startleCooldown: 0,
+  hungryBubbleAcc: 0,
+
+  // Stats panel (shown while hovering the pet)
+  hoverTime: 0,
+  hudForcedTimer: 0,
+  hudAlpha: 0,
+
+  // Waiting for the main process to move the window to a neighbouring display
+  isCrossingDisplay: false,
 };
 
 export const pointer = {
   x: -9999,
   y: -9999,
   active: false,
+  speed: 0, // smoothed px/s, for startle reactions
 };
+
+/** Modes that move the pet along the ground with the walk-cycle animation. */
+export const WALKING_MODES = new Set(['walking', 'chasing', 'seeking']);
 
 export function randomRange(min, max) {
   return min + Math.random() * (max - min);

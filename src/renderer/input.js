@@ -2,6 +2,7 @@
 import { BEHAVIOR, HIT_PADDING, PET_HEIGHT, PET_WIDTH, PHYSICS } from './config.js';
 import {
   setMode,
+  startle,
   triggerBackflip,
   triggerJump,
   triggerParachuteDrop,
@@ -11,6 +12,11 @@ import {
 import { petEl } from './dom.js';
 import { spawnDustBurst } from './particles.js';
 import { clamp, getGroundY, getMaxX, getMinX, pointer, randomRange, state } from './state.js';
+import { petCenterX, surfaceBelow } from './world.js';
+
+const STARTLE_SPEED = 2600; // px/s
+const STARTLE_RADIUS = 90;
+let lastMoveTime = 0;
 
 const bridge = window.clawpet;
 
@@ -29,7 +35,7 @@ function setMouseIgnore(shouldIgnore) {
  * Hit-tests strictly against the mascot's body bounds so empty space around
  * the parachute or FX remains click-through on Windows.
  */
-function isPointOverPet(clientX, clientY) {
+export function isPointOverPet(clientX, clientY) {
   return (
     clientX >= state.x - HIT_PADDING &&
     clientX <= state.x + PET_WIDTH + HIT_PADDING &&
@@ -86,6 +92,22 @@ function trackPettingGesture(clientX, clientY) {
 
   state.petRubLastX = clientX;
   state.petRubLastDir = dir;
+}
+
+/** A cursor whooshing right past the pet makes it jump with a "!". */
+function maybeStartle() {
+  if (pointer.speed < STARTLE_SPEED || state.startleCooldown > 0 || state.pointerDown) {
+    return;
+  }
+  if (!state.isGrounded || !['idle', 'walking', 'sleeping'].includes(state.mode)) {
+    return;
+  }
+  const dx = pointer.x - petCenterX();
+  const dy = pointer.y - (state.y + PET_HEIGHT / 2);
+  if (Math.hypot(dx, dy) < STARTLE_RADIUS) {
+    state.startleCooldown = 6;
+    startle();
+  }
 }
 
 function onPointerDown(event) {
@@ -156,17 +178,21 @@ function onPointerMove(event) {
 }
 
 function releaseDrag() {
-  const groundY = getGroundY();
-  const heightAboveGround = groundY - state.y;
+  // Whatever is right under the pet: a window top edge or the floor.
+  const below = surfaceBelow(petCenterX(), state.y + PET_HEIGHT - 6);
+  const heightAboveSurface = below.bottom - (state.y + PET_HEIGHT);
+  state.platformId = null;
 
-  if (heightAboveGround <= 2) {
-    state.y = groundY;
+  if (heightAboveSurface <= 6 && Math.abs(state.dragVelocityY) < 400) {
+    state.y = below.bottom - PET_HEIGHT;
+    state.platformId = below.platform ? below.platform.id : null;
+    state.platformWx = below.platform ? below.platform.wx : 0;
     state.vx = 0;
     state.vy = 0;
     state.isGrounded = true;
     state.landingSquashTimer = BEHAVIOR.landingSquashSeconds;
-    spawnDustBurst(state.x + PET_WIDTH / 2, groundY + PET_HEIGHT, 3);
-  } else if (heightAboveGround >= PHYSICS.parachuteDeployHeight && Math.abs(state.dragVelocityX) < 520) {
+    spawnDustBurst(state.x + PET_WIDTH / 2, below.bottom, 3);
+  } else if (heightAboveSurface >= PHYSICS.parachuteDeployHeight && Math.abs(state.dragVelocityX) < 520) {
     // High, gentle drop automatically deploys the parachute
     state.vx = clamp(state.dragVelocityX * 0.2, -160, 160);
     state.vy = 20;
@@ -230,9 +256,20 @@ function finishPointerInteraction(event) {
 
 export function bindInput() {
   window.addEventListener('mousemove', (event) => {
+    const now = performance.now();
+    const dt = (now - lastMoveTime) / 1000;
+    if (pointer.active && dt > 0 && dt < 0.1) {
+      const instant = Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) / dt;
+      pointer.speed = pointer.speed * 0.6 + instant * 0.4;
+    } else {
+      pointer.speed = 0;
+    }
+    lastMoveTime = now;
+
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.active = true;
+    maybeStartle();
     syncClickThrough();
     trackPettingGesture(event.clientX, event.clientY);
   });

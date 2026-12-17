@@ -25,7 +25,7 @@ export function spawnSquareParticle(x, y, vx, vy, sizeUnits, lifeSeconds, color)
 export function spawnGlyphParticle(glyphName, x, y, vx, vy, pixelScale, lifeSeconds, color, sway = 0) {
   particles.push({
     kind: 'glyph',
-    glyph: GLYPHS[glyphName],
+    glyph: Array.isArray(glyphName) ? glyphName : GLYPHS[glyphName],
     x,
     y,
     vx,
@@ -114,16 +114,20 @@ let fxCanvasDirty = true;
 
 /**
  * Renders square pixel particles and bitmap glyphs on the fullscreen FX layer.
+ * `overlays` draws extra layers (food, stats panel) on the same canvas.
  */
-export function renderParticles() {
+export function renderParticles(overlays = null) {
   // Clearing a fullscreen canvas every frame is the most expensive thing we
   // do; skip it entirely while nothing is (or was) on screen.
-  if (particles.length === 0 && !fxCanvasDirty) {
+  if (particles.length === 0 && !overlays && !fxCanvasDirty) {
     return;
   }
 
   fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
-  fxCanvasDirty = particles.length > 0;
+  fxCanvasDirty = particles.length > 0 || Boolean(overlays);
+  if (overlays) {
+    overlays(fxCtx);
+  }
 
   for (const p of particles) {
     const alpha = clamp(p.life / p.maxLife, 0, 1);
