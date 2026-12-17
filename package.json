@@ -1,18 +1,21 @@
 {
   "name": "clawpet",
   "version": "1.0.0",
-  "description": "Minimalist orange voxel desktop pet built with Electron",
+  "description": "Pixel-art desktop pet for Windows built with Electron",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "electron . --dev",
+    "icons": "node scripts/generate-icons.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/anasbellahcene/clawpet.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "Anas Bellahcene",
   "license": "MIT",
   "type": "commonjs",
   "bugs": {
@@ -20,6 +23,37 @@
   },
   "homepage": "https://github.com/anasbellahcene/clawpet#readme",
   "devDependencies": {
-    "electron": "^45.8.1"
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.anasbellahcene.clawpet",
+    "productName": "ClawPet",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ClawPet"
+    }
   }
 }
